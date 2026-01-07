@@ -1,4 +1,5 @@
 bin/
+.bruno
 obj/
 /packages/
 riderModule.iml

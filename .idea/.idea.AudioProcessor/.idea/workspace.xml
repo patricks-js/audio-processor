@@ -7,7 +7,6 @@
     <list default="true" id="c7bb3992-4869-4822-8cdc-9b194d9be692" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/.idea.AudioProcessor/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/.idea.AudioProcessor/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/AudioProcessor.csproj" beforeDir="false" afterPath="$PROJECT_DIR$/AudioProcessor.csproj" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Program.cs" beforeDir="false" afterPath="$PROJECT_DIR$/Program.cs" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -20,6 +19,9 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/Controllers/AudioProcessor.cs" root0="FORCE_HIGHLIGHTING" />
+  </component>
   <component name="KubernetesApiPersistence"><![CDATA[{}]]></component>
   <component name="KubernetesApiProvider"><![CDATA[{
   "isMigrated": true
@@ -31,6 +33,9 @@
   "associatedIndex": 5
 }]]></component>
   <component name="ProjectId" id="37wQY3Q9VUK0oFtlh2Lkg3w6Tu4" />
+  <component name="ProjectLevelVcsManager">
+    <ConfirmationsSetting value="1" id="Add" />
+  </component>
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
@@ -44,7 +49,7 @@
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "git-widget-placeholder": "main",
-    "settings.editor.selected.configurable": "preferences.pluginManager",
+    "settings.editor.selected.configurable": "HotReloadSettingsPage",
     "vue.rearranger.settings.migration": "true"
   }
 }]]></component>
@@ -73,7 +78,7 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1767811699012</updated>
-      <workItem from="1767811701023" duration="978000" />
+      <workItem from="1767811701023" duration="4406000" />
     </task>
     <servers />
   </component>
