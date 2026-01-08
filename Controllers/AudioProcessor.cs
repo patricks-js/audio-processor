@@ -8,7 +8,7 @@ public class AudioProcessor : ControllerBase
 {
     [HttpPost("upload")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> Upload([FromForm] IFormFile file)
+    public async Task<IActionResult> Upload([FromForm] IFormFile file, [FromServices] R2StorageService storageService)
     {
         const long maxSize = 1024 * 1024 * 10; // 10 MB
         switch (file.Length)
@@ -28,14 +28,17 @@ public class AudioProcessor : ControllerBase
             return BadRequest("Invalid file format.");
         }
 
-        var filename = $"{Guid.NewGuid()}{extension}";
-        var path = Path.Combine("uploads", filename);
+        var key = $"audio/{Guid.NewGuid()}{extension}";
 
-        Directory.CreateDirectory("uploads");
+        await storageService.UploadAsync(file, "audio-processor", key);
+        
+        return Ok(new { key });
+    }
 
-        await using var stream = System.IO.File.Create(path);
-        await file.CopyToAsync(stream);
-
-        return Ok();
+    [HttpGet("buckets")]
+    public async Task<IActionResult> GetBuckets([FromServices] R2StorageService storageService)
+    {
+        var buckets = await storageService.ListBuckets();
+        return Ok(new { buckets });
     }
 }
