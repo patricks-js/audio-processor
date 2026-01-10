@@ -1,0 +1,19 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace AudioProcessor.Entities;
+
+public class AudioFile
+{
+    public long Id { get; set; }
+
+    [Required]
+    public Guid FileStoreUuid { get; set; }
+
+    [Required]
+    public string Url { get; set; } = null!;
+
+    [Required]
+    public string Extension { get; set; } = null!;
+
+    public DateTime CreatedAt { get; set; }
+}

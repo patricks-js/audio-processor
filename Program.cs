@@ -3,24 +3,65 @@ using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using AudioProcessor;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+// Load .env file if present
+DotNetEnv.Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// S3 Credentials
-var r2AccessKey = builder.Configuration["R2_ACCESS_KEY"];
-var r2SecretKey = builder.Configuration["R2_SECRET_KEY"];
-var r2AccountId = builder.Configuration["R2_ACCOUNT_ID"];
+// Db Credentials
+var connectionString = builder.Configuration.GetConnectionString("MyAppCs");
 
-var credentials = new BasicAWSCredentials(r2AccessKey, r2SecretKey);
+// Configure R2 Settings
+builder.Services.Configure<R2Settings>(options =>
+{
+    // Bind from "R2" section
+    builder.Configuration.GetSection(R2Settings.SectionName).Bind(options);
+
+    // Override with flat env vars if present
+    var accessKey = builder.Configuration["R2_ACCESS_KEY"];
+    if (!string.IsNullOrEmpty(accessKey)) options.AccessKey = accessKey;
+
+    var secretKey = builder.Configuration["R2_SECRET_KEY"];
+    if (!string.IsNullOrEmpty(secretKey)) options.SecretKey = secretKey;
+
+    var accountId = builder.Configuration["R2_ACCOUNT_ID"];
+    if (!string.IsNullOrEmpty(accountId)) options.AccountId = accountId;
+
+    var bucketName = builder.Configuration["R2_BUCKET_NAME"];
+    if (!string.IsNullOrEmpty(bucketName)) options.BucketName = bucketName;
+    
+    var publicUrl = builder.Configuration["R2_PUBLIC_URL"];
+    if (!string.IsNullOrEmpty(publicUrl)) options.PublicUrl = publicUrl;
+});
 
 // Add services to the container.
 builder.Services.AddControllers();
+
+builder.Services.AddDbContext<AppDbContext>(options => 
+    options.UseNpgsql(connectionString));
+
 builder.Services.AddScoped<R2StorageService>();
-builder.Services.AddSingleton<IAmazonS3>(_ =>
+builder.Services.AddScoped<AudioFileService>();
+
+builder.Services.AddSingleton<IAmazonS3>(sp =>
 {
+    var settings = sp.GetRequiredService<IOptions<R2Settings>>().Value;
+
+    if (string.IsNullOrWhiteSpace(settings.BucketName) ||
+        string.IsNullOrWhiteSpace(settings.AccessKey) ||
+        string.IsNullOrWhiteSpace(settings.SecretKey) ||
+        string.IsNullOrWhiteSpace(settings.AccountId))
+    {
+        throw new InvalidOperationException("Missing R2 configuration. Please ensure R2_BUCKET_NAME, R2_ACCESS_KEY, R2_SECRET_KEY, and R2_ACCOUNT_ID are set in .env or appsettings.json.");
+    }
+    
+    var credentials = new BasicAWSCredentials(settings.AccessKey, settings.SecretKey);
     var config = new AmazonS3Config
     {
-        ServiceURL = $"https://{r2AccountId}.r2.cloudflarestorage.com",
+        ServiceURL = $"https://{settings.AccountId}.r2.cloudflarestorage.com",
     };
 
     return new AmazonS3Client(credentials, config);

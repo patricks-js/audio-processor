@@ -1,0 +1,18 @@
+name: Audio Processor API
+
+services:
+  db:
+    image: bitnami/postgresql:latest
+    container_name: audio-processor-db
+    restart: unless-stopped
+    environment:
+      - POSTGRESQL_USERNAME=docker
+      - POSTGRESQL_PASSWORD=docker
+      - POSTGRESQL_DATABASE=audio_processor_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - audio-processor_data:/bitnami/postgresql
+
+volumes:
+  audio-processor_data:
