@@ -1,7 +1,8 @@
-using AudioProcessor.Entities;
+using AudioProcessor.Data.Builder;
+using AudioProcessor.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace AudioProcessor;
+namespace AudioProcessor.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
@@ -9,6 +10,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfiguration(new AudioFileConfiguration());
+        modelBuilder.ApplyConfiguration(new AudioFileBuilder());
     }
 }

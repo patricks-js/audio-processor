@@ -4,10 +4,10 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace AudioProcessor.Migrations
+namespace AudioProcessor.Data.Migrations
 {
     /// <inheritdoc />
-    public partial class createaudiofiles : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

@@ -1,9 +1,9 @@
 using Amazon.S3;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace AudioProcessor;
+namespace AudioProcessor.Gateways.FileStore;
 
-public class R2HealthCheck(IAmazonS3 s3) : IHealthCheck
+public class FileStoreHealthCheck(IAmazonS3 s3) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
@@ -13,12 +13,12 @@ public class R2HealthCheck(IAmazonS3 s3) : IHealthCheck
         {
             await s3.ListBucketsAsync(cancellationToken);
 
-            return HealthCheckResult.Healthy("R2 is reachable");
+            return HealthCheckResult.Healthy("File Store is reachable");
         }
         catch (Exception ex)
         {
             return HealthCheckResult.Unhealthy(
-                "R2 is not reachable",
+                "File Store is not reachable",
                 ex
             );
         }

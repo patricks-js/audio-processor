@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace AudioProcessor.Entities;
+namespace AudioProcessor.Data.Entities;
 
 public class AudioFile
 {

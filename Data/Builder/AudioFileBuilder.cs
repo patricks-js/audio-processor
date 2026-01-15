@@ -1,10 +1,10 @@
-using AudioProcessor.Entities;
+using AudioProcessor.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace AudioProcessor;
+namespace AudioProcessor.Data.Builder;
 
-public class AudioFileConfiguration : IEntityTypeConfiguration<AudioFile>
+public class AudioFileBuilder : IEntityTypeConfiguration<AudioFile>
 {
     public void Configure(EntityTypeBuilder<AudioFile> builder)
     {

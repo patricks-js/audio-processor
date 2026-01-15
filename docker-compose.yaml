@@ -14,5 +14,25 @@ services:
     volumes:
       - audio-processor_data:/bitnami/postgresql
 
+  file_store:
+    image: minio/minio:latest
+    container_name: audio-processor-file-store
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - audio-processor_file-store:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
 volumes:
   audio-processor_data:
+  audio-processor_file-store:
