@@ -1,40 +1,59 @@
-using AudioProcessor.Data.Entities;
+using AudioProcessor.Gateways.AudioCompress;
 using AudioProcessor.Gateways.FileStore;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 
 namespace AudioProcessor.UseCases;
 
-public class UploadAudioFile([FromServices] FileStoreService fileStoreService)
+public record UploadAudioResult(Guid FileUuid, string Url, string Extension, string Key);
+
+public class UploadAudioFile(FileStoreService fileStoreService, AudioCompressService audioCompressService)
 {
-    public async Task<object> Execute(IFormFile file)
+    public async Task<UploadAudioResult> Execute(IFormFile file)
     {
-        const long maxSize = 1024 * 1024 * 10; // 10 MB
-
-        if (file == null || file.Length == 0)
-            throw new ArgumentException("No file provided.");
-
-        if (file.Length > maxSize)
-            throw new InvalidOperationException("File too large.");
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var allowedExtensions = new[] { ".wav", ".mp3" };
+        var isAudioFileValid = ValidateAudioFile.IsAudioFileValid(file);
+        if (!isAudioFileValid)
+            throw new ArgumentException($"Invalid file provided.");
         
-        if (!allowedExtensions.Contains(extension))
-            throw new FormatException("Invalid file format.");
+        var extension = ValidateAudioFile.GetFileExtension(file);
+        var inputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}{extension}");
+        var outputPath = string.Empty;
 
-        var fileUuid = Guid.NewGuid();
-        var key = $"audio/{fileUuid}{extension}";
+        try
+        {
+            await using (var inputStream = File.Create(inputPath))
+            {
+                await file.CopyToAsync(inputStream);
+            }
 
-        await fileStoreService.UploadAsync(file, key);
+            outputPath = await audioCompressService.CompressFile(inputPath);
+            var compressedExtension = Path.GetExtension(outputPath).ToLowerInvariant();
+            var fileUuid = Guid.NewGuid();
+            var key = $"audio/{fileUuid}{compressedExtension}";
 
-        var url = fileStoreService.GetFileUrl(key);
-        // var audioFile = new AudioFile()
-        // {
-        //     FileStoreUuid = fileUuid,
-        //     Url = url,
-        //     Extension = extension,
-        //     CreatedAt = DateTime.UtcNow
-        // };
-        return new { FileUuid = fileUuid, Url = url, Extension = extension };
+            await using var compressedStream = File.OpenRead(outputPath);
+            var compressedFormFile = new FormFile(
+                compressedStream,
+                0,
+                compressedStream.Length,
+                "file",
+                Path.GetFileName(outputPath))
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "audio/aac"
+            };
+
+            await fileStoreService.UploadAsync(compressedFormFile, key);
+
+            var url = fileStoreService.GetFileUrl(key);
+
+            return new UploadAudioResult(fileUuid, url, compressedExtension, key);
+        }
+        finally
+        {
+            if (File.Exists(inputPath))
+                File.Delete(inputPath);
+            if (!string.IsNullOrEmpty(outputPath) && File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
     }
 }
