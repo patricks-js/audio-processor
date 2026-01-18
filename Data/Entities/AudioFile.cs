@@ -13,6 +13,9 @@ public class AudioFile
     public string Url { get; set; } = null!;
 
     [Required]
+    public string PublicUrl { get; set; } = null!;
+
+    [Required]
     public string Extension { get; set; } = null!;
 
     public DateTime CreatedAt { get; set; }
