@@ -12,10 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.SetupPostgres();
 builder.SetupFileStore();
+builder.SetupAssemblyAi();
 
 builder.Services.AddScoped<SaveAudioFile>();
 builder.Services.AddScoped<UploadAudioFile>();
 builder.Services.AddScoped<AudioCompressService>();
+builder.Services.AddScoped<ExtractAudioSummary>();
 
 builder.Services.AddOpenApi();
 

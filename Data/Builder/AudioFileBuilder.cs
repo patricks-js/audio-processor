@@ -9,9 +9,9 @@ public class AudioFileBuilder : IEntityTypeConfiguration<AudioFile>
     public void Configure(EntityTypeBuilder<AudioFile> builder)
     {
         builder.ToTable("audio_files");
-        
+
         builder.HasKey(x => x.Id);
-        
+
         builder.Property(x => x.Id)
             .HasColumnName("id")
             .UseIdentityByDefaultColumn();
@@ -26,6 +26,10 @@ public class AudioFileBuilder : IEntityTypeConfiguration<AudioFile>
 
         builder.Property(x => x.Extension)
             .HasColumnName("extension")
+            .IsRequired();
+
+        builder.Property(x => x.PublicUrl)
+            .HasColumnName("public_url")
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)

@@ -46,6 +46,11 @@ namespace AudioProcessor.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("file_store_uuid");
 
+                    b.Property<string>("PublicUrl")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("public_url");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasColumnType("text")
