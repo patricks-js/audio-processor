@@ -34,6 +34,13 @@ public class FileStoreService(IMinioClient fileStore, IOptions<FileStoreSettings
     
     public string GetFileUrl(string key)
     {
-        return $"{_settings.Endpoint}/{_settings.BucketName}/{key}";
+        var endpoint = _settings.Endpoint;
+        if (!endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !endpoint.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            endpoint = $"http://{endpoint}";
+        }
+
+        return $"{endpoint}/{_settings.BucketName}/{key}";
     }
 }

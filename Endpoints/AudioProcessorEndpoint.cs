@@ -1,0 +1,47 @@
+using AudioProcessor.Data.Entities;
+using AudioProcessor.Gateways.FileStore;
+using AudioProcessor.UseCases;
+
+namespace AudioProcessor.Endpoints;
+
+public static class AudioProcessorEndpoint
+{
+    public static void AudioProcessorEnpoints(this WebApplication app)
+    {
+        var route = app.MapGroup("audio").WithTags("AudioProcessor");
+
+        route
+            .MapPost("/upload", async (IFormFile file, UploadAudioFile uploadAudioFile, SaveAudioFile saveAudioFile) =>
+            {
+                try
+                {
+                    var uploadedAudio = await uploadAudioFile.Execute(file);
+
+                    var audioFile = new AudioFile
+                    {
+                        FileStoreUuid = uploadedAudio.FileUuid,
+                        Url = uploadedAudio.Url,
+                        PublicUrl = uploadedAudio.Url,
+                        Extension = uploadedAudio.Extension,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    await saveAudioFile.Execute(audioFile);
+
+                    return Results.Ok(new { key = uploadedAudio.Key, url = uploadedAudio.Url });
+                }
+                catch (Exception ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+            })
+            .Accepts<IFormFile>("multipart/form-data")
+            .DisableAntiforgery();
+
+        route.MapGet("/buckets", async (FileStoreService storageService) =>
+        {
+            var buckets = await storageService.ListBuckets();
+            return Results.Ok(new { buckets });
+        });
+    }
+}

@@ -1,5 +1,7 @@
 using Scalar.AspNetCore;
 using AudioProcessor.Config;
+using AudioProcessor.Endpoints;
+using AudioProcessor.Gateways.AudioCompress;
 using AudioProcessor.UseCases;
 
 // Load .env file if present
@@ -13,8 +15,8 @@ builder.SetupFileStore();
 
 builder.Services.AddScoped<SaveAudioFile>();
 builder.Services.AddScoped<UploadAudioFile>();
+builder.Services.AddScoped<AudioCompressService>();
 
-builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -27,8 +29,6 @@ if (app.Environment.IsDevelopment())
         options => { options.WithTitle("Audio Processor API").WithTheme(ScalarTheme.DeepSpace); });
 }
 
-app.UseAuthorization();
-
-app.MapControllers();
+app.AudioProcessorEnpoints();
 
 app.Run();

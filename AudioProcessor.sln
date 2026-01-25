@@ -2,6 +2,8 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AudioProcessor", "AudioProcessor.csproj", "{1A7B6F56-456C-43C9-BB67-19858929F5DC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AudioProcessor.Tests", "tests\\AudioProcessor.Tests\\AudioProcessor.Tests.csproj", "{EA4C803A-2223-44E5-9A53-099029AB65AF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -12,5 +14,9 @@ Global
 		{1A7B6F56-456C-43C9-BB67-19858929F5DC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1A7B6F56-456C-43C9-BB67-19858929F5DC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1A7B6F56-456C-43C9-BB67-19858929F5DC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EA4C803A-2223-44E5-9A53-099029AB65AF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EA4C803A-2223-44E5-9A53-099029AB65AF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EA4C803A-2223-44E5-9A53-099029AB65AF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EA4C803A-2223-44E5-9A53-099029AB65AF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
