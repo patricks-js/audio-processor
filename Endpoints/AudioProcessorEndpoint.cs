@@ -28,7 +28,12 @@ public static class AudioProcessorEndpoint
 
                     await saveAudioFile.Execute(audioFile);
 
-                    return Results.Ok(new { key = uploadedAudio.Key, url = uploadedAudio.Url });
+                    return Results.Ok(new
+                    {
+                        key = uploadedAudio.Key,
+                        url = uploadedAudio.Url,
+                        summary = uploadedAudio.Summary
+                    });
                 }
                 catch (Exception ex)
                 {

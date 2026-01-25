@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Http;
 
 namespace AudioProcessor.UseCases;
 
-public record UploadAudioResult(Guid FileUuid, string Url, string Extension, string Key);
+public record UploadAudioResult(Guid FileUuid, string Url, string Extension, string Key, string Summary);
 
-public class UploadAudioFile(FileStoreService fileStoreService, AudioCompressService audioCompressService)
+public class UploadAudioFile(
+    FileStoreService fileStoreService,
+    AudioCompressService audioCompressService,
+    ExtractAudioSummary extractAudioSummary)
 {
     public async Task<UploadAudioResult> Execute(IFormFile file)
     {
@@ -42,11 +45,15 @@ public class UploadAudioFile(FileStoreService fileStoreService, AudioCompressSer
                 ContentType = "audio/aac"
             };
 
-            await fileStoreService.UploadAsync(compressedFormFile, key);
+            var summaryTask = extractAudioSummary.Execute(outputPath);
+            var uploadTask = fileStoreService.UploadAsync(compressedFormFile, key);
+
+            await Task.WhenAll(summaryTask, uploadTask);
 
             var url = fileStoreService.GetFileUrl(key);
+            var summary = await summaryTask;
 
-            return new UploadAudioResult(fileUuid, url, compressedExtension, key);
+            return new UploadAudioResult(fileUuid, url, compressedExtension, key, summary);
         }
         finally
         {
