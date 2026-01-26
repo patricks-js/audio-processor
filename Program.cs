@@ -19,6 +19,17 @@ builder.Services.AddScoped<UploadAudioFile>();
 builder.Services.AddScoped<AudioCompressService>();
 builder.Services.AddScoped<ExtractAudioSummary>();
 
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy
+            .AllowAnyOrigin()
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -30,6 +41,8 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference("/openapi",
         options => { options.WithTitle("Audio Processor API").WithTheme(ScalarTheme.DeepSpace); });
 }
+
+app.UseCors();
 
 app.AudioProcessorEnpoints();
 
