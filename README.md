@@ -1,67 +1,111 @@
 # Audio Processor API
 
-This is a .NET 10 Web API project designed to handle audio file uploads and processing, utilizing Cloudflare R2 for storage and PostgreSQL for metadata persistence.
+.NET 10 Web API for uploading audio files, compressing them with FFmpeg (AAC/M4A), generating summaries with AssemblyAI, and persisting metadata in PostgreSQL. Files are stored in an S3-compatible object store (MinIO by default).
 
 ## Prerequisites
 
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Docker](https://www.docker.com/products/docker-desktop) & Docker Compose
-- A [Cloudflare R2](https://www.cloudflare.com/developer-platform/r2/) bucket
+- [Docker](https://www.docker.com/products/docker-desktop) & Docker Compose (for Postgres + MinIO)
+- [FFmpeg](https://ffmpeg.org/download.html) available in your `PATH`
+- AssemblyAI API key
 
 ## Getting Started
 
 ### 1. Configuration
 
-1.  Clone the repository.
-2.  Duplicate the `.env.example` file and rename it to `.env`:
-    ```bash
-    cp .env.example .env
-    ```
-3.  Open `.env` and fill in your Cloudflare R2 credentials:
-    *   `R2_ACCESS_KEY`
-    *   `R2_SECRET_KEY`
-    *   `R2_ACCOUNT_ID`
-    *   `R2_BUCKET_NAME` (Default: `audio-processor`)
+1. Clone the repository.
+2. Duplicate the `.env.example` file and rename it to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+3. Fill in the environment variables:
 
-### 2. Infrastructure (Database)
+| Variable | Description |
+| --- | --- |
+| `S3_ACCESS_KEY` | S3/MinIO access key |
+| `S3_SECRET_KEY` | S3/MinIO secret key |
+| `S3_ENDPOINT` | S3/MinIO endpoint (`host:port` for local MinIO) |
+| `S3_BUCKET_NAME` | Bucket name (default `audio-processor`) |
+| `DATABASE_URL` | Postgres connection string |
+| `ASSEMBLYAI_API_KEY` | AssemblyAI API key |
+| `ASSEMBLYAI_BASE_URL` | AssemblyAI base URL (default `https://api.assemblyai.com`) |
 
-Start the PostgreSQL database using Docker Compose:
+### 2. Infrastructure (Database + File Store)
+
+Start PostgreSQL and MinIO using Docker Compose:
 
 ```bash
 docker-compose up -d
 ```
 
-This will start a Postgres instance on port **5434** (mapped from internal 5432) with the following default credentials:
-*   User: `docker`
-*   Password: `docker`
-*   Database: `audio_processor_db`
+Postgres will be available on port **5434** with:
+- User: `docker`
+- Password: `docker`
+- Database: `audio_processor_db`
+
+MinIO will be available on:
+- API: `http://localhost:9000`
+- Console: `http://localhost:9001` (login with `minioadmin` / `minioadmin`)
+
+Create the bucket configured in `S3_BUCKET_NAME` (default: `audio-processor`) in the MinIO console before running the API.
 
 ### 3. Database Migrations
 
-Before running the application for the first time, apply the Entity Framework Core migrations to create the database schema:
+Apply the Entity Framework Core migrations:
 
 ```bash
 dotnet ef database update
 ```
 
-### 4. Running the Application
+If you don’t have the tool installed:
 
-Run the application using the .NET CLI:
+```bash
+dotnet tool install --global dotnet-ef
+```
+
+### 4. Running the Application
 
 ```bash
 dotnet run
 ```
 
-The application will start (usually on `http://localhost:5018` or similar, check the console output).
+The API will start on `http://localhost:<port>` (check the console output).
 
 ## API Documentation
 
-When running in the **Development** environment, you can access the interactive API documentation (Scalar) at:
+In **Development**, the OpenAPI/Scalar UI is available at:
 
-*   **URL:** `http://localhost:<port>/openapi`
+- `http://localhost:<port>/openapi`
 
-## Features
+## Endpoints
 
-*   **Upload Audio:** Uploads `.mp3` or `.wav` files to Cloudflare R2.
-*   **Storage:** Saves file metadata (UUID, URL, Extension) in PostgreSQL.
-*   **Health Checks:** `/health` endpoint to verify Database and R2 connectivity.
+### `POST /audio/upload`
+
+Uploads an audio file, compresses it to AAC, generates a summary, stores the file, and persists metadata.
+
+- Content-Type: `multipart/form-data`
+- Field name: `file`
+- Allowed extensions: `.mp3`, `.wav`
+- Max size: 10 MB
+
+Example:
+
+```bash
+curl -F "file=@/path/to/audio.wav" http://localhost:<port>/audio/upload
+```
+
+### `GET /audio/buckets`
+
+Lists buckets from the configured S3-compatible store.
+
+## Tests
+
+```bash
+dotnet test tests/AudioProcessor.Tests/AudioProcessor.Tests.csproj
+```
+
+## Notes
+
+- The app loads `.env` automatically via `DotNetEnv`.
+- `ffmpeg` must be installed and reachable in `PATH`.
+- Audio summaries are trimmed to 50 characters.
