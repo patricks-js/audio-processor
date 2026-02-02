@@ -32,6 +32,10 @@ public class AudioFileBuilder : IEntityTypeConfiguration<AudioFile>
             .HasColumnName("public_url")
             .IsRequired();
 
+        builder.Property(x => x.OriginalFileName)
+            .HasColumnName("original_file_name")
+            .IsRequired();
+
         builder.Property(x => x.CreatedAt)
             .HasColumnName("created_at")
             .HasDefaultValueSql("now()")

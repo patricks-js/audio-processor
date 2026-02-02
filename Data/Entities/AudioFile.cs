@@ -18,5 +18,8 @@ public class AudioFile
     [Required]
     public string Extension { get; set; } = null!;
 
+    [Required]
+    public string OriginalFileName { get; set; } = null!;
+
     public DateTime CreatedAt { get; set; }
 }
