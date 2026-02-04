@@ -21,5 +21,8 @@ public class AudioFile
     [Required]
     public string OriginalFileName { get; set; } = null!;
 
+    [Required]
+    public string Summary { get; set; } = null!;
+
     public DateTime CreatedAt { get; set; }
 }

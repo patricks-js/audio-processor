@@ -44,7 +44,7 @@ public static class FileStoreConfig
                 .Build();
         });
         
-        builder.Services.AddScoped<FileStoreService>();
+        builder.Services.AddScoped<IFileStoreService, FileStoreService>();
         
         builder.Services.AddHealthChecks()
             .AddCheck<FileStoreHealthCheck>("s3");

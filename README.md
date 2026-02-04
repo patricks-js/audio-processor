@@ -1,6 +1,6 @@
 # Audio Processor API
 
-.NET 10 Web API for uploading audio files, compressing them with FFmpeg (AAC/M4A), generating summaries with AssemblyAI, and persisting metadata in PostgreSQL. Files are stored in an S3-compatible object store (MinIO by default).
+.NET 10 Web API para upload de audio, compressao com FFmpeg (AAC/M4A), resumo com AssemblyAI e persistencia de metadados no PostgreSQL. Os arquivos ficam em storage S3-compatível (MinIO por padrão).
 
 ## Prerequisites
 
@@ -71,6 +71,8 @@ dotnet run
 
 The API will start on `http://localhost:<port>` (check the console output).
 
+> Nota: o CORS esta liberado para todas as origens enquanto desenvolve localmente.
+
 ## API Documentation
 
 In **Development**, the OpenAPI/Scalar UI is available at:
@@ -94,9 +96,83 @@ Example:
 curl -F "file=@/path/to/audio.wav" http://localhost:<port>/audio/upload
 ```
 
+Resposta `200`:
+```json
+{
+  "key": "audio/<uuid>.m4a",
+  "url": "http://<endpoint>/<bucket>/audio/<uuid>.m4a",
+  "summary": "..."
+}
+```
+
+### `POST /audio/upload/async`
+
+Envia o arquivo e devolve um `jobId` para acompanhar o processamento via SSE.
+
+Resposta `202`:
+```json
+{
+  "jobId": "<guid>"
+}
+```
+
+### `GET /audio/upload/{jobId}/events`
+
+SSE com eventos de progresso do processamento.
+
+Stages mais comuns:
+- `queued`
+- `processing_started`
+- `compressing_started` / `compressing_completed`
+- `summarizing_started` / `summarizing_completed`
+- `uploading_started` / `uploading_completed`
+- `saving_started` / `saving_completed`
+- `completed`
+- `failed`
+
+Exemplo (curl):
+```bash
+curl -N http://localhost:<port>/audio/upload/<jobId>/events
+```
+
+> Observacao: o job e mantido em memoria. Se o servidor reiniciar, o historico do job e perdido.
+
 ### `GET /audio/buckets`
 
 Lists buckets from the configured S3-compatible store.
+
+### `GET /audio/files?limit=20&offset=0`
+
+Lista arquivos com metadados. Inclui `summary` e `originalFileName`.
+
+Resposta `200`:
+```json
+{
+  "total": 42,
+  "limit": 20,
+  "offset": 0,
+  "files": [
+    {
+      "id": 1,
+      "fileStoreUuid": "00000000-0000-0000-0000-000000000000",
+      "url": "http://<endpoint>/<bucket>/audio/<uuid>.m4a",
+      "publicUrl": "http://<endpoint>/<bucket>/audio/<uuid>.m4a",
+      "extension": ".m4a",
+      "originalFileName": "gravacao.wav",
+      "summary": "...",
+      "createdAt": "2026-02-04T10:20:30.000Z"
+    }
+  ]
+}
+```
+
+### `GET /audio/files/{id}`
+
+Retorna os metadados de um arquivo (inclui `summary`).
+
+### `DELETE /audio/files/{id}`
+
+Remove o arquivo do bucket e apaga o registro no banco.
 
 ## Tests
 

@@ -7,7 +7,7 @@ using Minio.DataModel.Result;
 
 namespace AudioProcessor.Gateways.FileStore;
 
-public class FileStoreService(IMinioClient fileStore, IOptions<FileStoreSettings> settings)
+public class FileStoreService(IMinioClient fileStore, IOptions<FileStoreSettings> settings) : IFileStoreService
 {
     private readonly FileStoreSettings _settings = settings.Value;
     
@@ -31,7 +31,16 @@ public class FileStoreService(IMinioClient fileStore, IOptions<FileStoreSettings
     {
         return await fileStore.ListBucketsAsync().ConfigureAwait(false);
     }
-    
+
+    public async Task DeleteAsync(string key)
+    {
+        var removeArgs = new RemoveObjectArgs()
+            .WithBucket(_settings.BucketName)
+            .WithObject(key);
+
+        await fileStore.RemoveObjectAsync(removeArgs).ConfigureAwait(false);
+    }
+
     public string GetFileUrl(string key)
     {
         var endpoint = _settings.Endpoint;
