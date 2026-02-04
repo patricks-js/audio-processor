@@ -18,6 +18,7 @@ builder.Services.AddScoped<SaveAudioFile>();
 builder.Services.AddScoped<UploadAudioFile>();
 builder.Services.AddScoped<AudioCompressService>();
 builder.Services.AddScoped<ExtractAudioSummary>();
+builder.Services.AddSingleton<AudioJobStore>();
 
 builder.Services.AddCors(options =>
 {

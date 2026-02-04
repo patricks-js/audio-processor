@@ -3,11 +3,14 @@ using AudioProcessor.Data.Entities;
 using AudioProcessor.Gateways.FileStore;
 using AudioProcessor.UseCases;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace AudioProcessor.Endpoints;
 
 public static class AudioProcessorEndpoint
 {
+    private static readonly JsonSerializerOptions SseJsonOptions = new(JsonSerializerDefaults.Web);
+
     public static void AudioProcessorEnpoints(this WebApplication app)
     {
         var route = app.MapGroup("audio").WithTags("AudioProcessor");
@@ -19,15 +22,16 @@ public static class AudioProcessorEndpoint
                 {
                     var uploadedAudio = await uploadAudioFile.Execute(file);
 
-            var audioFile = new AudioFile
-            {
-                FileStoreUuid = uploadedAudio.FileUuid,
-                Url = uploadedAudio.Url,
-                PublicUrl = uploadedAudio.Url,
-                Extension = uploadedAudio.Extension,
-                OriginalFileName = Path.GetFileName(file.FileName),
-                CreatedAt = DateTime.UtcNow
-            };
+                    var audioFile = new AudioFile
+                    {
+                        FileStoreUuid = uploadedAudio.FileUuid,
+                        Url = uploadedAudio.Url,
+                        PublicUrl = uploadedAudio.Url,
+                        Extension = uploadedAudio.Extension,
+                        OriginalFileName = Path.GetFileName(file.FileName),
+                        Summary = uploadedAudio.Summary,
+                        CreatedAt = DateTime.UtcNow
+                    };
 
                     await saveAudioFile.Execute(audioFile);
 
@@ -46,7 +50,133 @@ public static class AudioProcessorEndpoint
             .Accepts<IFormFile>("multipart/form-data")
             .DisableAntiforgery();
 
-        route.MapGet("/buckets", async (FileStoreService storageService) =>
+        route
+            .MapPost("/upload/async", async (
+                IFormFile file,
+                AudioJobStore jobStore,
+                IServiceScopeFactory scopeFactory,
+                CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    _ = ValidateAudioFile.IsAudioFileValid(file);
+
+                    var extension = ValidateAudioFile.GetFileExtension(file);
+                    var inputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}{extension}");
+
+                    try
+                    {
+                        await using var inputStream = File.Create(inputPath);
+                        await file.CopyToAsync(inputStream, cancellationToken);
+                    }
+                    catch
+                    {
+                        if (File.Exists(inputPath))
+                            File.Delete(inputPath);
+                        throw;
+                    }
+
+                    var originalFileName = Path.GetFileName(file.FileName);
+                    var job = jobStore.CreateJob();
+                    jobStore.AppendEvent(job.Id, new ProcessingEvent("queued", "Job queued."));
+
+                    _ = Task.Run(async () =>
+                    {
+                        using var scope = scopeFactory.CreateScope();
+                        var uploader = scope.ServiceProvider.GetRequiredService<UploadAudioFile>();
+                        var saver = scope.ServiceProvider.GetRequiredService<SaveAudioFile>();
+
+                        var progress = new Progress<ProcessingEvent>(evt => jobStore.AppendEvent(job.Id, evt));
+
+                        try
+                        {
+                            jobStore.AppendEvent(job.Id, new ProcessingEvent("processing_started", "Processing started."));
+                            jobStore.SetStatus(job.Id, AudioJobStatus.Processing);
+                            var result = await uploader.ExecuteFromPath(inputPath, originalFileName, progress);
+
+                            jobStore.AppendEvent(job.Id, new ProcessingEvent("saving_started", "Persisting metadata."));
+                            jobStore.SetStatus(job.Id, AudioJobStatus.Saving);
+
+                            var audioFile = new AudioFile
+                            {
+                                FileStoreUuid = result.FileUuid,
+                                Url = result.Url,
+                                PublicUrl = result.Url,
+                                Extension = result.Extension,
+                                OriginalFileName = originalFileName,
+                                Summary = result.Summary,
+                                CreatedAt = DateTime.UtcNow
+                            };
+
+                            await saver.Execute(audioFile);
+                            jobStore.AppendEvent(job.Id, new ProcessingEvent("saving_completed", "Metadata saved."));
+
+                            jobStore.AppendEvent(job.Id, new ProcessingEvent("completed", "Processing completed.", new
+                            {
+                                result.Key,
+                                result.Url,
+                                result.Summary
+                            }));
+                            jobStore.SetStatus(job.Id, AudioJobStatus.Completed, result);
+                        }
+                        catch (Exception ex)
+                        {
+                            jobStore.AppendEvent(job.Id, new ProcessingEvent("failed", "Processing failed.", new
+                            {
+                                error = ex.Message
+                            }));
+                            jobStore.SetStatus(job.Id, AudioJobStatus.Failed, error: ex.Message);
+                        }
+                    }, CancellationToken.None);
+
+                    return Results.Accepted($"/audio/upload/{job.Id}", new { jobId = job.Id });
+                }
+                catch (Exception ex)
+                {
+                    return Results.BadRequest(ex.Message);
+                }
+            })
+            .Accepts<IFormFile>("multipart/form-data")
+            .DisableAntiforgery();
+
+        route.MapGet("/upload/{jobId:guid}/events", async (
+            Guid jobId,
+            HttpContext httpContext,
+            AudioJobStore jobStore,
+            CancellationToken cancellationToken) =>
+        {
+            if (!jobStore.TryGetJob(jobId, out var job))
+                return Results.NotFound(new { message = "Job not found." });
+
+            var response = httpContext.Response;
+            response.Headers.ContentType = "text/event-stream";
+            response.Headers.CacheControl = "no-cache";
+            response.Headers.Connection = "keep-alive";
+            response.Headers["X-Accel-Buffering"] = "no";
+
+            await response.Body.FlushAsync(cancellationToken);
+
+            var snapshot = jobStore.GetEventsSnapshot(job);
+            foreach (var processingEvent in snapshot)
+                await WriteSseEvent(response, processingEvent, cancellationToken);
+
+            if (jobStore.GetStatus(job) is AudioJobStatus.Completed or AudioJobStatus.Failed)
+                return Results.Empty;
+
+            var reader = job.EventChannel.Reader;
+            while (await reader.WaitToReadAsync(cancellationToken))
+            {
+                while (reader.TryRead(out var processingEvent))
+                    await WriteSseEvent(response, processingEvent, cancellationToken);
+
+                if (jobStore.GetStatus(job) is AudioJobStatus.Completed or AudioJobStatus.Failed)
+                    break;
+            }
+
+            return Results.Empty;
+        });
+
+        route.MapGet("/buckets", async (IFileStoreService storageService) =>
         {
             var buckets = await storageService.ListBuckets();
             return Results.Ok(new { buckets });
@@ -71,6 +201,7 @@ public static class AudioProcessorEndpoint
                     publicUrl = file.PublicUrl,
                     extension = file.Extension,
                     originalFileName = file.OriginalFileName,
+                    summary = file.Summary,
                     createdAt = file.CreatedAt
                 })
                 .ToListAsync();
@@ -83,5 +214,66 @@ public static class AudioProcessorEndpoint
                 files
             });
         });
+
+        route.MapGet("/files/{id:long}", async (long id, AppDbContext dbContext) =>
+        {
+            var file = await dbContext.AudioFiles
+                .Where(audio => audio.Id == id)
+                .Select(audio => new
+                {
+                    id = audio.Id,
+                    fileStoreUuid = audio.FileStoreUuid,
+                    url = audio.Url,
+                    publicUrl = audio.PublicUrl,
+                    extension = audio.Extension,
+                    originalFileName = audio.OriginalFileName,
+                    summary = audio.Summary,
+                    createdAt = audio.CreatedAt
+                })
+                .FirstOrDefaultAsync();
+
+            return file is null
+                ? Results.NotFound(new { message = "Audio not found." })
+                : Results.Ok(file);
+        });
+
+        route.MapDelete("/files/{id:long}", async (
+            long id,
+            AppDbContext dbContext,
+            IFileStoreService fileStoreService) =>
+        {
+            var audioFile = await dbContext.AudioFiles
+                .FirstOrDefaultAsync(file => file.Id == id);
+
+            if (audioFile is null)
+                return Results.NotFound(new { message = "Audio not found." });
+
+            var key = $"audio/{audioFile.FileStoreUuid}{audioFile.Extension}";
+
+            try
+            {
+                await fileStoreService.DeleteAsync(key);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem($"Failed to delete object from bucket: {ex.Message}");
+            }
+
+            dbContext.AudioFiles.Remove(audioFile);
+            await dbContext.SaveChangesAsync();
+
+            return Results.NoContent();
+        });
+    }
+
+    private static async Task WriteSseEvent(
+        HttpResponse response,
+        ProcessingEvent processingEvent,
+        CancellationToken cancellationToken)
+    {
+        var payload = JsonSerializer.Serialize(processingEvent, SseJsonOptions);
+        await response.WriteAsync($"event: {processingEvent.Stage}\n", cancellationToken);
+        await response.WriteAsync($"data: {payload}\n\n", cancellationToken);
+        await response.Body.FlushAsync(cancellationToken);
     }
 }
