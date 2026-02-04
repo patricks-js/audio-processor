@@ -1,6 +1,6 @@
 # Audio Processor API
 
-.NET 10 Web API para upload de audio, compressao com FFmpeg (AAC/M4A), resumo com AssemblyAI e persistencia de metadados no PostgreSQL. Os arquivos ficam em storage S3-compatível (MinIO por padrão).
+.NET 10 Web API for uploading audio, compressing it with FFmpeg (AAC/M4A), generating summaries with AssemblyAI, and persisting metadata in PostgreSQL. Files are stored in an S3-compatible object store (MinIO by default).
 
 ## Prerequisites
 
@@ -71,7 +71,7 @@ dotnet run
 
 The API will start on `http://localhost:<port>` (check the console output).
 
-> Nota: o CORS esta liberado para todas as origens enquanto desenvolve localmente.
+> Note: CORS is currently open to all origins for local development.
 
 ## API Documentation
 
@@ -96,7 +96,7 @@ Example:
 curl -F "file=@/path/to/audio.wav" http://localhost:<port>/audio/upload
 ```
 
-Resposta `200`:
+200 response:
 ```json
 {
   "key": "audio/<uuid>.m4a",
@@ -107,9 +107,9 @@ Resposta `200`:
 
 ### `POST /audio/upload/async`
 
-Envia o arquivo e devolve um `jobId` para acompanhar o processamento via SSE.
+Uploads the file and returns a `jobId` to track processing via SSE.
 
-Resposta `202`:
+202 response:
 ```json
 {
   "jobId": "<guid>"
@@ -118,9 +118,9 @@ Resposta `202`:
 
 ### `GET /audio/upload/{jobId}/events`
 
-SSE com eventos de progresso do processamento.
+SSE stream with processing progress events.
 
-Stages mais comuns:
+Common stages:
 - `queued`
 - `processing_started`
 - `compressing_started` / `compressing_completed`
@@ -130,12 +130,12 @@ Stages mais comuns:
 - `completed`
 - `failed`
 
-Exemplo (curl):
+Example (curl):
 ```bash
 curl -N http://localhost:<port>/audio/upload/<jobId>/events
 ```
 
-> Observacao: o job e mantido em memoria. Se o servidor reiniciar, o historico do job e perdido.
+> Note: the job is kept in memory. If the server restarts, the job history is lost.
 
 ### `GET /audio/buckets`
 
@@ -143,9 +143,9 @@ Lists buckets from the configured S3-compatible store.
 
 ### `GET /audio/files?limit=20&offset=0`
 
-Lista arquivos com metadados. Inclui `summary` e `originalFileName`.
+Lists files with metadata. Includes `summary` and `originalFileName`.
 
-Resposta `200`:
+200 response:
 ```json
 {
   "total": 42,
@@ -168,11 +168,11 @@ Resposta `200`:
 
 ### `GET /audio/files/{id}`
 
-Retorna os metadados de um arquivo (inclui `summary`).
+Returns metadata for a file (includes `summary`).
 
 ### `DELETE /audio/files/{id}`
 
-Remove o arquivo do bucket e apaga o registro no banco.
+Removes the file from the bucket and deletes the record from the database.
 
 ## Tests
 
