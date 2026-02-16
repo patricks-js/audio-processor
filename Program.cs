@@ -20,6 +20,9 @@ builder.Services.AddScoped<AudioCompressService>();
 builder.Services.AddScoped<ExtractAudioSummary>();
 builder.Services.AddSingleton<AudioJobStore>();
 
+builder.Services.AddSingleton<IBackgroundJobQueue, BackgroundJobQueue>();
+builder.Services.AddHostedService<AudioProcessingWorker>();
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>

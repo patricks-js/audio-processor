@@ -54,7 +54,7 @@ public static class AudioProcessorEndpoint
             .MapPost("/upload/async", async (
                 IFormFile file,
                 AudioJobStore jobStore,
-                IServiceScopeFactory scopeFactory,
+                IBackgroundJobQueue queue,
                 CancellationToken cancellationToken) =>
             {
                 try
@@ -78,56 +78,10 @@ public static class AudioProcessorEndpoint
 
                     var originalFileName = Path.GetFileName(file.FileName);
                     var job = jobStore.CreateJob();
+                    
                     jobStore.AppendEvent(job.Id, new ProcessingEvent("queued", "Job queued."));
 
-                    _ = Task.Run(async () =>
-                    {
-                        using var scope = scopeFactory.CreateScope();
-                        var uploader = scope.ServiceProvider.GetRequiredService<UploadAudioFile>();
-                        var saver = scope.ServiceProvider.GetRequiredService<SaveAudioFile>();
-
-                        var progress = new Progress<ProcessingEvent>(evt => jobStore.AppendEvent(job.Id, evt));
-
-                        try
-                        {
-                            jobStore.AppendEvent(job.Id, new ProcessingEvent("processing_started", "Processing started."));
-                            jobStore.SetStatus(job.Id, AudioJobStatus.Processing);
-                            var result = await uploader.ExecuteFromPath(inputPath, originalFileName, progress);
-
-                            jobStore.AppendEvent(job.Id, new ProcessingEvent("saving_started", "Persisting metadata."));
-                            jobStore.SetStatus(job.Id, AudioJobStatus.Saving);
-
-                            var audioFile = new AudioFile
-                            {
-                                FileStoreUuid = result.FileUuid,
-                                Url = result.Url,
-                                PublicUrl = result.Url,
-                                Extension = result.Extension,
-                                OriginalFileName = originalFileName,
-                                Summary = result.Summary,
-                                CreatedAt = DateTime.UtcNow
-                            };
-
-                            await saver.Execute(audioFile);
-                            jobStore.AppendEvent(job.Id, new ProcessingEvent("saving_completed", "Metadata saved."));
-
-                            jobStore.AppendEvent(job.Id, new ProcessingEvent("completed", "Processing completed.", new
-                            {
-                                result.Key,
-                                result.Url,
-                                result.Summary
-                            }));
-                            jobStore.SetStatus(job.Id, AudioJobStatus.Completed, result);
-                        }
-                        catch (Exception ex)
-                        {
-                            jobStore.AppendEvent(job.Id, new ProcessingEvent("failed", "Processing failed.", new
-                            {
-                                error = ex.Message
-                            }));
-                            jobStore.SetStatus(job.Id, AudioJobStatus.Failed, error: ex.Message);
-                        }
-                    }, CancellationToken.None);
+                    await queue.QueueBackgroundWorkItemAsync(new AudioProcessingJob(job.Id, inputPath, originalFileName));
 
                     return Results.Accepted($"/audio/upload/{job.Id}", new { jobId = job.Id });
                 }
