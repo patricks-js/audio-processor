@@ -1,5 +1,6 @@
 using AudioProcessor.Data;
 using AudioProcessor.Data.Entities;
+using AudioProcessor.Gateways.AudioFilter;
 using AudioProcessor.Gateways.FileStore;
 using AudioProcessor.UseCases;
 using Microsoft.EntityFrameworkCore;
@@ -189,6 +190,76 @@ public static class AudioProcessorEndpoint
             return file is null
                 ? Results.NotFound(new { message = "Audio not found." })
                 : Results.Ok(file);
+        });
+
+        route.MapPost("/files/{id:long}/filter", async (
+            long id,
+            AppDbContext dbContext,
+            IFileStoreService fileStoreService,
+            AudioFilterService audioFilterService) =>
+        {
+            var audioFile = await dbContext.AudioFiles
+                .FirstOrDefaultAsync(file => file.Id == id);
+
+            if (audioFile is null)
+                return Results.NotFound(new { message = "Audio not found." });
+
+            var sourceKey = $"audio/{audioFile.FileStoreUuid}{audioFile.Extension}";
+            string? tempInputPath = null;
+            string? filteredPath = null;
+
+            try
+            {
+                await using var sourceStream = await fileStoreService.DownloadAsync(sourceKey);
+                tempInputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}{audioFile.Extension}");
+                await using (var fileStream = File.Create(tempInputPath))
+                {
+                    await sourceStream.CopyToAsync(fileStream);
+                }
+
+                filteredPath = await audioFilterService.ApplyFilter(tempInputPath);
+
+                var newUuid = Guid.NewGuid();
+                var newKey = $"audio/{newUuid}.m4a";
+
+                await using (var uploadStream = File.OpenRead(filteredPath))
+                {
+                    await fileStoreService.UploadAsync(uploadStream, newKey, "audio/mp4");
+                }
+
+                var newFile = new AudioFile
+                {
+                    FileStoreUuid = newUuid,
+                    Url = fileStoreService.GetFileUrl(newKey),
+                    PublicUrl = fileStoreService.GetFileUrl(newKey),
+                    Extension = ".m4a",
+                    OriginalFileName = $"filtered_{audioFile.OriginalFileName}",
+                    Summary = audioFile.Summary,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                dbContext.AudioFiles.Add(newFile);
+                await dbContext.SaveChangesAsync();
+
+                return Results.Ok(new
+                {
+                    id = newFile.Id,
+                    fileStoreUuid = newFile.FileStoreUuid,
+                    url = newFile.Url,
+                    publicUrl = newFile.PublicUrl,
+                    extension = newFile.Extension,
+                    originalFileName = newFile.OriginalFileName,
+                    summary = newFile.Summary,
+                    createdAt = newFile.CreatedAt
+                });
+            }
+            finally
+            {
+                if (tempInputPath is not null && File.Exists(tempInputPath))
+                    File.Delete(tempInputPath);
+                if (filteredPath is not null && File.Exists(filteredPath))
+                    File.Delete(filteredPath);
+            }
         });
 
         route.MapDelete("/files/{id:long}", async (

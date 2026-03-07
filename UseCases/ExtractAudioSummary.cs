@@ -6,8 +6,6 @@ namespace AudioProcessor.UseCases;
 
 public class ExtractAudioSummary(AssemblyAiClient assemblyAiClient, ILogger<ExtractAudioSummary> logger)
 {
-    private const int SummaryMaxLength = 50;
-
     public async Task<string> Execute(string filePath, CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -15,7 +13,7 @@ public class ExtractAudioSummary(AssemblyAiClient assemblyAiClient, ILogger<Extr
         try
         {
             var summary = await assemblyAiClient.GenerateSummaryAsync(filePath, cancellationToken);
-            return SummaryTrimmer.TrimToMax(summary, SummaryMaxLength);
+            return summary;
         }
         finally
         {
