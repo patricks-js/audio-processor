@@ -2,6 +2,7 @@ using Scalar.AspNetCore;
 using AudioProcessor.Config;
 using AudioProcessor.Endpoints;
 using AudioProcessor.Gateways.AudioCompress;
+using AudioProcessor.Gateways.AudioFilter;
 using AudioProcessor.UseCases;
 
 // Load .env file if present
@@ -17,6 +18,7 @@ builder.SetupAssemblyAi();
 builder.Services.AddScoped<SaveAudioFile>();
 builder.Services.AddScoped<UploadAudioFile>();
 builder.Services.AddScoped<AudioCompressService>();
+builder.Services.AddScoped<AudioFilterService>();
 builder.Services.AddScoped<ExtractAudioSummary>();
 builder.Services.AddSingleton<AudioJobStore>();
 

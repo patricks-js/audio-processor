@@ -27,6 +27,35 @@ public class FileStoreService(IMinioClient fileStore, IOptions<FileStoreSettings
         await fileStore.PutObjectAsync(putObjectArgs).ConfigureAwait(false);
     }
     
+    public async Task UploadAsync(Stream stream, string key, string contentType)
+    {
+        var putObjectArgs = new PutObjectArgs()
+            .WithBucket(_settings.BucketName)
+            .WithObject(key)
+            .WithStreamData(stream)
+            .WithObjectSize(stream.Length)
+            .WithContentType(contentType);
+
+        await fileStore.PutObjectAsync(putObjectArgs).ConfigureAwait(false);
+    }
+
+    public async Task<Stream> DownloadAsync(string key)
+    {
+        var memoryStream = new MemoryStream();
+
+        var getObjectArgs = new GetObjectArgs()
+            .WithBucket(_settings.BucketName)
+            .WithObject(key)
+            .WithCallbackStream(async (stream, ct) =>
+            {
+                await stream.CopyToAsync(memoryStream, ct);
+            });
+
+        await fileStore.GetObjectAsync(getObjectArgs).ConfigureAwait(false);
+        memoryStream.Position = 0;
+        return memoryStream;
+    }
+
     public async Task<ListAllMyBucketsResult> ListBuckets()
     {
         return await fileStore.ListBucketsAsync().ConfigureAwait(false);
